@@ -52,7 +52,7 @@ Le foto sono file, ma album, volti, persone, date e posizioni stanno nel databas
 Immich copia il database ogni notte da sé (si attiva nelle impostazioni di amministrazione), nella cartella `backups` dentro quella delle foto. Due cose da sapere:
 
 - **l'ora nel nome del file è UTC**: le 02:00 del nome sono le 03:00 d'inverno e le 04:00 d'estate
-- **non passa da cron**: lo pianifica Immich al suo interno, e chi cerca i backup nel crontab conclude che non esistono, come è successo a me. La [voce 20](controlla.md) spiega come cercarli per nome, e perché serve anche una copia su un altro disco
+- **non passa da cron**: lo pianifica Immich al suo interno, e chi cerca i backup nel crontab conclude che non esistono, come è successo a me. La [voce 22](controlla.md) spiega come cercarli per nome, e perché serve anche una copia su un altro disco
 
 ## Ripristinare il database: la procedura provata
 
@@ -90,7 +90,7 @@ Sul Pi ci vogliono circa due minuti per una copia di 234 MB compressi. In un rip
 
 ## Da Google Foto a Immich
 
-Google Takeout scarica tutte le foto in più file zip, con accanto a ciascuna un JSON con data, posizione e persone. [immich-go](https://github.com/simulot/immich-go) li carica in Immich abbinando ogni foto al suo JSON. Serve una chiave API, da creare nelle impostazioni del tuo account Immich. Dal PC, in PowerShell:
+Google Takeout scarica tutte le foto in più file zip, con accanto a ciascuna un JSON con data, posizione e persone. [immich-go](https://github.com/simulot/immich-go) li carica in Immich abbinando ogni foto al suo JSON. Serve una chiave API, da creare nelle impostazioni del tuo account Immich con i permessi più stretti che l'import accetta, e da cancellare a import finito. La mia, con tutti i permessi, è rimasta attiva da aprile a dicembre 2026 senza che niente la usasse. Dal PC, in PowerShell:
 
 ```powershell
 $zip = Get-ChildItem "<cartella del Takeout>\takeout-*.zip" | ForEach-Object { $_.FullName }

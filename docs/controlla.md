@@ -1,6 +1,6 @@
 # Controlla il tuo homelab
 
-Venti controlli da fare su un Raspberry Pi con Docker e Home Assistant. Ognuno nasce da un problema che ho avuto io, e nessuno richiede di comprare qualcosa.
+Ventitré controlli da fare su un Raspberry Pi con Docker e Home Assistant. Quasi tutti nascono da un problema che ho avuto io, e nessuno richiede di comprare qualcosa.
 
 I guasti che mi sono costati di più non hanno dato nessun errore: notifiche mute per due giorni, il Bluetooth fermo per tre, un blocco del Pi che nessuno ha notato. Per questo ogni voce dice anche come accorgersene. Per me un guasto è risolto solo quando c'è un controllo automatico che lo noterebbe la volta successiva.
 
@@ -115,7 +115,7 @@ Se i due valori sono diversi, sul disco c'è una versione più recente in attesa
 
 **Perché.** `docker compose up -d --force-recreate <servizio>` ricrea il container dall'immagine che trova sul disco. Con un tag mobile (`:latest`, `:stable`) quell'immagine può essere più nuova di quella in esecuzione. Basta un `docker compose pull` fatto settimane prima, o uno strumento che scarica gli aggiornamenti senza applicarli.
 
-A me è successo a settembre 2026. Ho ricreato Home Assistant solo per aggiungere una cartella, ed è passato dalla 2026.4 alla 2026.9, cinque mesi di versioni in un colpo. Nel salto si è rotto il legame fra il dispositivo Telegram e le sue entità di notifica (vedi la voce 14), e per due giorni non è arrivata nessuna notifica, senza un errore.
+A me è successo a settembre 2026. Ho ricreato Home Assistant solo per aggiungere una cartella, ed è passato dalla 2026.4 alla 2026.9, cinque mesi di versioni in un colpo. Nel salto si è rotto il legame fra il dispositivo Telegram e le sue entità di notifica (vedi la voce 16), e per due giorni non è arrivata nessuna notifica, senza un errore.
 
 **Correggi.**
 
@@ -244,6 +244,14 @@ sudo ufw status numbered
 sudo ufw allow from 172.16.0.0/12 to any port <porta> proto tcp
 ```
 
+Lo stesso vale per il DNS, ma solo sulla rete predefinita di Docker. I passi `RUN` di una build e i container lanciati con `docker run` senza `--network` chiedono il DNS ai server dell'host, e se il Pi fa da DNS a se stesso, come quando ci gira Pi-hole, quel server è il suo indirizzo di casa. Senza una regola per la porta 53 non risolvono nessun nome, e `pip` si ferma con `Temporary failure in name resolution`. A me è successo a novembre 2026, alla prima build di un'immagine costruita sul Pi. I container sulle reti create da compose chiedono invece al DNS interno di Docker e non ne hanno bisogno.
+
+```bash
+sudo ufw allow from 172.16.0.0/12 to <IP del Pi> port 53
+```
+
+Ho scartato `network: host` nella build, che risolve lo stesso problema ma dà a ogni passo della build la rete del Pi, compresi i servizi che ascoltano solo sul Pi stesso.
+
 ### 13. Pulizie di Docker: cosa non lanciare
 
 **Controlla.** Se qualche script o cron lancia `docker system prune`:
@@ -265,11 +273,51 @@ grep -rn 'prune' /etc/cron* /usr/local/bin 2>/dev/null
 docker image prune -f
 ```
 
+Per sapere se la pulizia funziona si contano le immagini senza nome. Con Docker 29 e il nuovo archivio delle immagini (containerd image store), `docker images -f dangling=true` elenca anche quelle a cui hai dato un nome a mano, come le copie `:rollback` della [sessione mensile](gestione.md), che la pulizia non tocca. Il 7 dicembre 2026 erano 8 su 9. Il conteggio giusto prende solo gli ID che non hanno nessun nome:
+
+```bash
+docker images -a --format '{{.ID}} {{.Repository}}:{{.Tag}}' | awk '$2 != "<none>:<none>" {nome[$1] = 1} {id[$1] = 1} END {for (i in id) if (!(i in nome)) n++; print n + 0}'
+```
+
+Serve `-a`: senza, questa versione di Docker non elenca proprio le immagini senza nome, e il conteggio dà sempre 0.
+
+### 14. Diun tace se la versione che hai fissato è abbandonata
+
+**Controlla.** Quali immagini hanno la versione fissata nel tag:
+
+```bash
+grep -n 'image:' ~/docker/docker-compose.yml | grep -v -E ':(latest|stable)$'
+```
+
+Per ognuna, nella pagina delle versioni del progetto: la linea che hai fissato riceve ancora versioni nuove?
+
+**Perché.** Fissare la versione principale (`:14` invece di `:latest`) evita che un aggiornamento cambi la configurazione da un giorno all'altro, e Diun continua a segnalare le correzioni di quella linea. Se il progetto la abbandona, Diun non ha più niente da segnalare e il servizio sembra aggiornato per sempre. Mi è successo con wg-easy, la VPN. L'avevo fissato alla 14, che dopo la prima versione non ha ricevuto nessuna correzione, mentre la 15 è arrivata alla 15.5 correggendo anche falle di sicurezza. L'ho scoperto a dicembre 2026, leggendo le note di rilascio per un altro motivo.
+
+**Correggi.** Le versioni fissate vanno guardate ogni tanto, per esempio nella [sessione mensile](gestione.md). Quando una linea è abbandonata, il passaggio alla successiva si prepara a parte, perché una versione principale nuova di solito cambia la configurazione. Con la versione fissata per intero, come faccio con [Immich](immich.md), Diun non segnala mai niente per costruzione, e l'aggiornamento è già una scelta a mano.
+
+### 15. Nessun container dimenticato o malato
+
+**Controlla.**
+
+```bash
+# fuori da ogni compose: la seconda colonna è vuota
+docker ps -a --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}'
+# malati o in riavvio continuo
+docker ps -a --filter health=unhealthy --format '{{.Names}}'
+docker ps -a --filter status=restarting --format '{{.Names}}'
+```
+
+**Perché.** Un container che non sta in nessun compose l'ha lanciato qualcuno a mano, e nessun file ricorda che esiste. A settembre 2026 ho provato il ripristino del database delle foto in un container usa e getta, e la prova si è fermata prima dell'ultimo passo, quello che lo cancellava. È rimasto acceso sei settimane, con dentro una copia intera del database (1,1 GB), e l'ho cancellato solo a novembre.
+
+Un container `unhealthy` o in riavvio continuo, invece, Docker lo sa, ma deve guardarlo qualcuno. Il mio script di controllo segnalava solo i container fermi, e uno acceso che non funzionava passava inosservato.
+
+**Correggi.** Ho cancellato il container di prova. Lo [script di controllo](diagnostica.md) ora segnala tutti e tre i casi.
+
 ## Home Assistant
 
-### 14. Le notifiche puntano a `entity_id`, non a `device_id`
+### 16. Le notifiche puntano a `entity_id`, e quelle con dati esterni partono in testo semplice
 
-**Controlla.** Nella cartella di configurazione di Home Assistant:
+**Controlla.** Nella cartella di configurazione di Home Assistant, le azioni con destinatario `device_id`:
 
 ```bash
 grep -n "device_id" automations.yaml scripts.yaml
@@ -277,15 +325,13 @@ grep -n "device_id" automations.yaml scripts.yaml
 
 Interessano le righe sotto `target:`. Quelle nei trigger sono un'altra cosa.
 
-**Perché.** Un'azione con destinatario `device_id` cerca le entità di quel dispositivo. Se non ne trova più, per esempio dopo un aggiornamento o un'integrazione rimossa e riaggiunta, non dà errore e non scrive niente nel log. È quello che è successo a me dopo l'aggiornamento della voce 5. Per due giorni nessuna notifica, e me ne sono accorto solo perché ne aspettavo una che non è arrivata.
+Poi le notifiche Telegram che contengono qualcosa che non hai scritto tu, come il nome di un'immagine Docker, un percorso, l'output di un comando, un JSON ricevuto da un webhook.
 
-**Correggi.** Usa `entity_id` (per esempio `notify.<nome>`), che non cambia. Poi esegui l'automazione a mano e controlla che il messaggio arrivi davvero. Vale per qualsiasi azione con `target:`, non solo per le notifiche.
+**Perché.** In entrambi i casi la notifica si perde senza che niente lo segnali.
 
-### 15. Le notifiche con dati esterni partono in testo semplice
+Un'azione con destinatario `device_id` cerca le entità di quel dispositivo. Se non ne trova più, per esempio dopo un aggiornamento o un'integrazione rimossa e riaggiunta, non dà errore e non scrive niente nel log. È quello che è successo a me dopo l'aggiornamento della voce 5. Per due giorni nessuna notifica, e me ne sono accorto solo perché ne aspettavo una che non è arrivata.
 
-**Controlla.** Le notifiche Telegram che contengono qualcosa che non hai scritto tu: il nome di un'immagine Docker, un percorso, l'output di un comando, un JSON ricevuto da un webhook.
-
-**Perché.** `notify.send_message` verso Telegram interpreta il testo come Markdown. Basta un trattino basso o una parentesi spaiata nel dato per far rifiutare l'intero messaggio. Nel log di Home Assistant compare
+`notify.send_message` verso Telegram interpreta il testo come Markdown. Basta un trattino basso o una parentesi spaiata nel dato per far rifiutare l'intero messaggio. Nel log di Home Assistant compare
 
 ```
 Can't parse entities: can't find end of the entity starting at byte offset N
@@ -293,9 +339,9 @@ Can't parse entities: can't find end of the entity starting at byte offset N
 
 ma sul telefono non arriva niente. Le notifiche che contengono solo numeri e indirizzi IP sono al sicuro, finché il dato non cambia forma.
 
-Il testo semplice però non toglie l'anteprima dei link. Telegram riconosce comunque gli indirizzi, e un nome come `ghcr.io/...` diventa una scheda di GitHub più alta del messaggio.
+**Correggi.** Come destinatario usa `entity_id` (per esempio `notify.<nome>`), che non cambia. Vale per qualsiasi azione con `target:`, non solo per le notifiche.
 
-**Correggi.** Per i messaggi con dati esterni si usa l'azione dell'integrazione Telegram, che accetta entrambe le opzioni:
+Per i messaggi con dati esterni si usa l'azione dell'integrazione Telegram, che accetta il testo semplice e permette di togliere l'anteprima dei link:
 
 ```yaml
 - action: telegram_bot.send_message
@@ -306,7 +352,11 @@ Il testo semplice però non toglie l'anteprima dei link. Telegram riconosce comu
     message: "{{ trigger.json.image }}"
 ```
 
-### 16. Il database conserva solo quello che serve, e le esclusioni filtrano davvero
+Servono tutte e due le opzioni. Il testo semplice da solo non toglie l'anteprima: Telegram riconosce comunque gli indirizzi, e un nome come `ghcr.io/...` diventa una scheda di GitHub più alta del messaggio.
+
+Poi esegui l'automazione a mano e controlla che il messaggio arrivi davvero.
+
+### 17. Il database conserva solo quello che serve, e le esclusioni filtrano davvero
 
 **Controlla.** Quali entità scrivono più righe nel database (su una copia del file, o in sola lettura come qui):
 
@@ -345,7 +395,7 @@ Se nell'elenco compaiono entità che pensavi di aver escluso con `entity_globs`,
 
 I glob, invece dei singoli `entity_id`, fanno rientrare da soli i container che aggiungerai. Le statistiche a lungo termine (media, minimo e massimo orari) non vengono toccate. Gira prima del backup notturno, che così non si porta dietro righe destinate a sparire. Per recuperare spazio sul disco serve, una tantum, `recorder.purge` con `repack: true`, che è lento e rallenta Home Assistant mentre lavora.
 
-### 17. Gli avvisi arrivano in coppia, e li hai provati provocando il guasto
+### 18. Gli avvisi arrivano in coppia, e li hai provati provocando il guasto
 
 **Controlla.** Per ogni automazione di avviso, l'hai mai vista scattare? E l'avviso di ripristino può arrivare senza che sia arrivato prima quello di guasto?
 
@@ -386,9 +436,46 @@ Poi provoca il guasto e aspetta la notifica, perché finché non l'hai vista sca
 
 Se il Bluetooth si blocca davvero, `bluetoothctl power off` e `on` non bastano, anche se è quello che suggerisce il log. Serve `sudo systemctl restart bluetooth`, e Home Assistant riprende da solo entro un minuto. Ho scelto di farmi avvisare invece di riavviarlo in automatico, perché un ripristino automatico nasconderebbe il guasto e richiederebbe di dare a Home Assistant i permessi di amministratore sul Pi.
 
+### 19. Un sensore senza dati freschi risulta non disponibile
+
+**Controlla.** Per ogni sensore che legge un servizio esterno, come un sensore `rest` o un'integrazione cloud: quando è stata fatta la misura che mostra? Di solito la data sta nella risposta del servizio, accanto al valore. Se è vecchia di giorni e la card la presenta come attuale, il sensore sta ripetendo l'ultimo dato.
+
+**Perché.** Quando la fonte si ferma, molti sensori continuano a restituire l'ultimo valore ricevuto. Card e grafici lo mostrano come attuale, e il grafico diventa una linea piatta fino a oggi. A dicembre 2026 ho scoperto per caso che la qualità dell'aria nella mia dashboard era ferma da settimane, il particolato da due mesi e mezzo. La data della misura era scritta accanto al valore, e nessuno l'aveva letta.
+
+**Correggi.** Il sensore deve diventare non disponibile quando la misura è troppo vecchia. In un sensore `rest`, `availability` può leggere la risposta (`value_json`) e confrontare la data della misura con adesso. Per un servizio che risponde con valore e data:
+
+```yaml
+rest:
+  - resource: https://<servizio>/<misura>
+    scan_interval: 1800
+    sensor:
+      - name: "PM10"
+        availability: >-
+          {{ value_json is mapping and value_json.time is defined
+             and now() - as_datetime(value_json.time) < timedelta(days=7) }}
+        value_template: "{{ value_json.value }}"
+        unit_of_measurement: "µg/m³"
+```
+
+La soglia dipende dalla fonte. Io ho 5 giorni per una fonte che pubblica con due o tre giorni di ritardo, e 3 ore per un sensore che misura ogni ora. Oltre la soglia la card mostra "non disponibile", che si nota. Accanto al valore tengo anche la data, perché una fonte può essere in ritardo senza essere ferma.
+
+Lo stesso vale per i sensori calcolati. La media delle temperature di casa, quando nessun termometro rispondeva, restituiva la stringa `unavailable`, che Home Assistant rifiuta come valore di un sensore con unità di misura. Ora la media usa solo i valori numerici, e `availability` la rende non disponibile quando non ne resta nessuno:
+
+```yaml
+template:
+  - sensor:
+      - name: "Temperatura media"
+        unit_of_measurement: "°C"
+        availability: >
+          {{ [states('sensor.<t1>'), states('sensor.<t2>')] | select('is_number') | list | count > 0 }}
+        state: >
+          {% set t = [states('sensor.<t1>'), states('sensor.<t2>')] | select('is_number') | map('float') | list %}
+          {{ (t | sum / t | length) | round(1) }}
+```
+
 ## Sistema e backup
 
-### 18. Se il sistema sta su un SSD collegato via USB
+### 20. Se il sistema sta su un SSD collegato via USB
 
 **Controlla.** Se il disco usa il driver `uas`, e se il kernel ha dovuto resettarlo:
 
@@ -399,7 +486,7 @@ sudo journalctl -k | grep -i 'uas_eh'
 
 Senza `sudo`, `journalctl` risponde `-- No entries --` anche quando le voci ci sono, perché l'utente normale vede solo il proprio journal.
 
-**Perché.** Molti adattatori USB per SSD usano il protocollo UAS. Quando un comando al disco va in timeout, il kernel annulla tutto e resetta il dispositivo, e per circa 30 secondi l'intero Pi resta fermo ad aspettare il disco. I servizi non cadono, ma quelli con un timeout interno possono uscirne in uno stato incoerente. Il blocco del Bluetooth della voce 17 è cominciato proprio con uno di questi reset. Il mio adattatore ha un chip ASMedia (`174c:55aa` in `lsusb`), molto diffuso.
+**Perché.** Molti adattatori USB per SSD usano il protocollo UAS. Quando un comando al disco va in timeout, il kernel annulla tutto e resetta il dispositivo, e per circa 30 secondi l'intero Pi resta fermo ad aspettare il disco. I servizi non cadono, ma quelli con un timeout interno possono uscirne in uno stato incoerente. Il blocco del Bluetooth della voce 18 è cominciato proprio con uno di questi reset. Il mio adattatore ha un chip ASMedia (`174c:55aa` in `lsusb`), molto diffuso.
 
 **Correggi.** Se i reset si ripetono, si può disattivare UAS per quell'adattatore aggiungendo a `/boot/firmware/cmdline.txt` (una riga sola, tutto sulla stessa) il parametro:
 
@@ -409,7 +496,7 @@ usb-storage.quirks=<vendor>:<product>:u
 
 con i due codici letti da `lsusb`. Il disco diventa un po' più lento. Un errore in quel file impedisce al Pi di avviarsi, e se il Pi fa da DNS la casa resta senza internet. Prima fai una copia del file e tieni a portata di mano un modo per correggerlo da un altro computer. Per ora non l'ho applicato, perché ho avuto un solo episodio, e tengo il conto dei reset con lo [script diagnostico](diagnostica.md).
 
-### 19. Se il Pi si blocca, riparte da solo, e tu lo sai
+### 21. Se il Pi si blocca, riparte da solo, e tu lo sai
 
 **Controlla.** Se il watchdog hardware è attivo (`0` vuol dire spento):
 
@@ -419,7 +506,18 @@ systemctl show -p RuntimeWatchdogUSec
 
 E poi: se stanotte il Pi si fosse riavviato da solo, lo sapresti?
 
+E se è successo un mese fa? Il journal dice com'è finito ogni avvio precedente, ma solo per il periodo che conserva:
+
+```bash
+sudo journalctl --list-boots | head -3
+sudo journalctl -b -1 -n 5 --no-pager
+```
+
+Il primo comando mostra l'avvio più vecchio ancora registrato. Il secondo mostra le ultime righe dell'avvio precedente: dopo uno spegnimento ordinato ci sono `systemd-shutdown` e `Journal stopped`, dopo un blocco una riga qualunque. Se non trova avvii precedenti, il journal sta solo in memoria e si perde a ogni riavvio.
+
 **Perché.** A ottobre 2026 il Pi si è bloccato di notte. Il journal si interrompe su una riga normale, senza errori e senza la sequenza di spegnimento; il watchdog hardware l'ha fatto ripartire dopo un minuto. L'ho scoperto solo per una notifica strana arrivata al riavvio. La causa del blocco non si può ricostruire, perché con il sistema fermo non è stato scritto niente. Senza watchdog un Pi bloccato resta bloccato finché qualcuno non stacca la spina, e con lui il DNS di casa.
+
+`vcgencmd get_rsts`, che legge dal firmware il motivo dell'ultimo riavvio, non aiuta a distinguere. Dopo il blocco valeva `420`, dopo un riavvio pulito `20`. Il bit `0x20` c'è in entrambi, perché sul Pi anche un riavvio normale passa dal watchdog, e il significato di `0x400` non è documentato. Il journal del mio Pi conserva circa un mese, e a dicembre il blocco di ottobre non c'era già più.
 
 **Correggi.** Il watchdog si attiva con un file `/etc/systemd/system.conf.d/watchdog.conf`:
 
@@ -465,7 +563,9 @@ e all'avvio di Home Assistant un'automazione aspetta cinque minuti e avvisa se i
 
 Non usare per questo l'ora dell'ultimo avvio di System Monitor, che su un Pi senza orologio con la batteria viene calcolata al boot, con l'ora ancora sbagliata, e non viene più corretta.
 
-### 20. I backup esistono, sono recenti, stanno su un altro disco, e ne hai ripristinato uno
+Il controllo dei riavvii va fatto più spesso di quanto dura il journal. Lo [script di controllo](diagnostica.md) cerca gli avvii finiti senza la sequenza di arresto, e lo lancio a ogni sessione mensile.
+
+### 22. I backup esistono, sono recenti, stanno su un altro disco, e ne hai ripristinato uno
 
 **Controlla.** Quattro domande:
 
@@ -493,8 +593,28 @@ sudo find / -xdev -iname '*backup*' -mtime -3 2>/dev/null
 - **Copia su un disco esterno**: in `/etc/fstab` montato per UUID e con l'opzione `nofail`, così un disco scollegato non blocca l'avvio del Pi. Lo script di copia deve controllare che il disco sia montato davvero (`mountpoint -q <cartella>`) e fermarsi con un errore se non lo è. Altrimenti scrive nella cartella vuota sul disco di sistema e lo riempie senza dire niente
 - **Controllo automatico dell'età**: lo fa lo [script diagnostico](diagnostica.md), che avvisa se l'ultimo backup è troppo vecchio
 
+## VPN
+
+### 23. Ogni client della VPN ha la chiave pre-condivisa, e sai come revocarlo
+
+**Controlla.** Quali client WireGuard hanno la chiave pre-condivisa (PSK). Il comando dice solo se c'è, senza stamparla:
+
+```bash
+docker exec wg-easy wg show wg0 preshared-keys | awk '{print ($2 == "(none)" ? "assente" : "presente")}' | sort | uniq -c
+```
+
+Con WireGuard installato direttamente sul Pi, senza container, è `sudo wg show <interfaccia> preshared-keys`.
+
+Poi, per ogni client, come è arrivata la configurazione sul dispositivo? E se perdi il telefono fuori casa, da dove disabiliti i suoi client?
+
+**Perché.** WireGuard si basa sulla curva Curve25519. A dicembre 2026 la NSA l'ha messa fra le curve da segnalare nel passaggio alla crittografia post-quantistica, e l'autore di WireGuard, in attesa di una versione 2, consiglia la PSK. Con la PSK, anche se la curva cadesse, nessuno potrebbe decifrare il traffico registrato oggi né fingersi il Pi. Vale solo se la PSK non è mai passata in rete. Un QR inquadrato dallo schermo, in casa, va bene. Un file mandato in chat, per email o attraverso un cloud ha lasciato la chiave sui server di altri. Da me la PSK c'era già su tutti i client, arrivati tutti con il QR.
+
+Un telefono perso apre la VPN a chi riesce a sbloccarlo, e con un tunnel completo apre tutta la rete di casa. L'interfaccia di wg-easy si raggiunge solo da casa o dalla VPN, quindi se il telefono si perde fuori casa, l'unico accesso per revocarlo è il telefono stesso.
+
+**Correggi.** Un client senza PSK, o arrivato per una strada che non controlli, si rifà: un client nuovo, importato con il QR e provato, e solo dopo si cancella il vecchio. Se perdi un dispositivo si disabilitano tutti i suoi client, non solo uno. Per farlo anche da fuori casa serve un secondo accesso alla VPN, su un altro dispositivo.
+
 ## Se ne fai solo tre
 
-- la **20**, perché senza un backup provato un guasto del disco porta via tutto
-- la **17**, perché un avviso mai visto scattare può non funzionare proprio quando serve
+- la **22**, perché senza un backup provato un guasto del disco porta via tutto
+- la **18**, perché un avviso mai visto scattare può non funzionare proprio quando serve
 - la **1**, se sul Pi gira Unbound: è l'unica che può lasciare tutta la casa senza internet a ogni riavvio dopo qualche giorno di Pi spento

@@ -38,7 +38,7 @@ La porta seriale è montata nel container di Home Assistant, perché è lì che 
 
 Home Assistant, Pi-hole e Immich scrivono di continuo: database, registri, miniature delle foto. Le schede SD non sono fatte per questo. Si consumano, e quando cedono lo fanno spesso senza preavviso, portandosi via il sistema. Un SSD regge le scritture molto meglio, è più veloce, e da 2 TB tiene anche tutte le foto.
 
-Il punto debole è il collegamento USB. Il ponte fra USB e SATA ogni tanto si resetta, e per una trentina di secondi il Pi resta fermo sul disco. Come accorgersene e cosa si può fare è nella [voce 18](controlla.md) di Controlla.
+Il punto debole è il collegamento USB. Il ponte fra USB e SATA ogni tanto si resetta, e per una trentina di secondi il Pi resta fermo sul disco. Come accorgersene e cosa si può fare è nella [voce 20](controlla.md) di Controlla.
 
 ## Il gruppo di continuità
 
@@ -46,7 +46,7 @@ Il punto debole è il collegamento USB. Il ponte fra USB e SATA ogni tanto si re
 
 Protegge anche i dati. Uno spegnimento brusco può lasciare un database a metà di una scrittura, e un disco che si spegne mentre scrive è uno dei modi più comuni di rovinare un sistema.
 
-Con l'UPS, un riavvio inatteso non va attribuito per prima cosa a un calo di corrente. A ottobre 2026 il Pi si è bloccato, ed è stato il watchdog a riavviarlo, il meccanismo che riavvia il Pi quando il sistema smette di rispondere. Come attivarlo, e come farsi avvisare quando succede, è nella [voce 19](controlla.md).
+Con l'UPS, un riavvio inatteso non va attribuito per prima cosa a un calo di corrente. A ottobre 2026 il Pi si è bloccato, ed è stato il watchdog a riavviarlo, il meccanismo che riavvia il Pi quando il sistema smette di rispondere. Come attivarlo, e come farsi avvisare quando succede, è nella [voce 21](controlla.md).
 
 ## Bluetooth
 
@@ -56,6 +56,6 @@ Il Bluetooth integrato del Pi è spento, con una riga in `/boot/firmware/config.
 dtoverlay=disable-bt
 ```
 
-I sensori Bluetooth arrivano a Home Assistant dal dongle USB. Ogni tanto la ricerca dei dispositivi si blocca, e tutti i sensori smettono di aggiornarsi insieme. Come accorgersene e come rimediare è nella [voce 17](controlla.md).
+I sensori Bluetooth arrivano a Home Assistant dal dongle USB. Ogni tanto la ricerca dei dispositivi si blocca, e tutti i sensori smettono di aggiornarsi insieme. Come accorgersene e come rimediare è nella [voce 18](controlla.md).
 
 Ho pensato di cambiare il dongle, ma per ora non l'ho fatto: l'ultimo dei due blocchi è partito da un reset del disco. Lo cambierò se un blocco arriverà senza un reset del disco poco prima.

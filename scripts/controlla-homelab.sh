@@ -5,8 +5,8 @@
 # incollare dove serve, perché non contiene percorsi dell'host né configurazioni.
 #
 # Uso: sudo bash controlla-homelab.sh
-# Senza sudo funziona lo stesso, ma salta i controlli che leggono il journal del kernel
-# e i file di Home Assistant.
+# Senza sudo funziona lo stesso, ma salta i controlli che leggono il journal e i file di
+# Home Assistant.
 #
 # Home Assistant e Immich si trovano da soli dal nome dell'immagine. Se hai più istanze
 # o nomi insoliti, indica i container: HA_CONTAINER=nome IMMICH_CONTAINER=nome sudo -E bash ...
@@ -147,21 +147,36 @@ else
         report SALTATO "voce 10" "container di Home Assistant non trovato"
     fi
 
-    # Voce 13: le immagini senza nome si accumulano a ogni aggiornamento
-    dangling=$(docker images -f dangling=true -q | wc -l)
+    # Voce 13: le immagini senza nome si accumulano a ogni aggiornamento. Si contano gli ID
+    # che non hanno nessun nome: con il containerd image store di Docker 29 il filtro
+    # dangling=true elenca anche le immagini con un nome dato a mano, come le :rollback.
+    # Serve -a, senza il quale quel Docker non elenca affatto le immagini senza nome
+    dangling=$(docker images -a --format '{{.ID}} {{.Repository}}:{{.Tag}}' \
+        | awk '$2 != "<none>:<none>" {nome[$1] = 1} {id[$1] = 1} END {for (i in id) if (!(i in nome)) n++; print n + 0}')
     if [[ "$dangling" -gt 10 ]]; then report ATTENZIONE "voce 13" "$dangling immagini senza nome: manca una pulizia periodica"
     else report OK "voce 13" "$dangling immagini senza nome"; fi
+
+    # Voce 15: un container fuori da ogni compose l'ha lanciato qualcuno a mano, e nessun
+    # file ricorda che esiste; uno unhealthy o in riavvio continuo è acceso ma non funziona
+    loose=$(docker ps -a --format '{{.Names}}|{{.Label "com.docker.compose.project"}}' | awk -F'|' '$2 == "" {print $1}')
+    sick=$(docker ps -a --filter health=unhealthy --format '{{.Names}}')
+    looping=$(docker ps -a --filter status=restarting --format '{{.Names}}')
+    if [[ -z "$loose" ]]; then report OK "voce 15" "ogni container appartiene a un compose"
+    else report ATTENZIONE "voce 15" "container avviati a mano, fuori da ogni compose: $(tr '\n' ' ' <<< "$loose")"; fi
+    if [[ -z "$sick$looping" ]]; then report OK "voce 15" "nessun container unhealthy o in riavvio continuo"; fi
+    [[ -n "$sick" ]] && report ATTENZIONE "voce 15" "container unhealthy: $(tr '\n' ' ' <<< "$sick")"
+    [[ -n "$looping" ]] && report ATTENZIONE "voce 15" "container in riavvio continuo: $(tr '\n' ' ' <<< "$looping")"
 fi
 
 # --- Home Assistant ---------------------------------------------------------------------
 
-# Voce 14: un'azione verso un device_id che non esiste più non fallisce e non lo dice
+# Voce 16: un'azione verso un device_id che non esiste più non fallisce e non lo dice
 if [[ -z "$HA_CONFIG" ]]; then
-    report SALTATO "voce 14" "cartella di configurazione di Home Assistant non trovata"
+    report SALTATO "voce 16" "cartella di configurazione di Home Assistant non trovata"
 elif ! is_root; then
-    report SALTATO "voce 14" "serve sudo per leggere il registro dei dispositivi"
+    report SALTATO "voce 16" "serve sudo per leggere il registro dei dispositivi"
 elif ! has python3; then
-    report SALTATO "voce 14" "serve python3"
+    report SALTATO "voce 16" "serve python3"
 else
     orphans=$(python3 - "$HA_CONFIG" << 'PYEOF'
 import json, os, re, sys
@@ -182,60 +197,95 @@ for name in ("automations.yaml", "scripts.yaml", "scenes.yaml"):
 print(len(used - known))
 PYEOF
 )
-    if [[ "$orphans" == "-1" ]]; then report SALTATO "voce 14" "registro dei dispositivi non leggibile"
-    elif [[ "$orphans" -eq 0 ]]; then report OK "voce 14" "nessuna automazione punta a dispositivi inesistenti"
-    else report ATTENZIONE "voce 14" "device_id nelle automazioni che non esistono più: $orphans (usa entity_id)"; fi
+    if [[ "$orphans" == "-1" ]]; then report SALTATO "voce 16" "registro dei dispositivi non leggibile"
+    elif [[ "$orphans" -eq 0 ]]; then report OK "voce 16" "nessuna automazione punta a dispositivi inesistenti"
+    else report ATTENZIONE "voce 16" "device_id nelle automazioni che non esistono più: $orphans (usa entity_id)"; fi
 fi
 
 # --- Sistema e backup -------------------------------------------------------------------
 
-# Voce 18: un disco dietro un bridge USB con driver uas può bloccarsi e resettarsi
+# Voce 20: un disco dietro un bridge USB con driver uas può bloccarsi e resettarsi
 if has lsusb && lsusb -t 2>/dev/null | grep -q 'Driver=uas'; then
     if is_root; then
         # Il journal copre solo un periodo: un "nessun reset" vale da quella data in poi
         kernel_log=$(journalctl --no-pager -o short-iso _TRANSPORT=kernel 2>/dev/null)
         since=$(head -1 <<< "$kernel_log" | cut -c1-10)
         resets=$(grep -c 'uas_eh_device_reset_handler start' <<< "$kernel_log")
-        if [[ "$resets" -eq 0 ]]; then report OK "voce 18" "disco USB con uas: nessun reset dal $since"
-        else report ATTENZIONE "voce 18" "disco USB con uas: $resets reset dal $since"; fi
+        if [[ "$resets" -eq 0 ]]; then report OK "voce 20" "disco USB con uas: nessun reset dal $since"
+        else report ATTENZIONE "voce 20" "disco USB con uas: $resets reset dal $since"; fi
     else
-        report SALTATO "voce 18" "serve sudo per leggere il journal del kernel"
+        report SALTATO "voce 20" "serve sudo per leggere il journal del kernel"
     fi
 else
-    report SALTATO "voce 18" "nessun disco USB con driver uas"
+    report SALTATO "voce 20" "nessun disco USB con driver uas"
 fi
 
-# Voce 19: senza watchdog un Pi bloccato resta bloccato finché qualcuno non lo stacca
+# Voce 21: senza watchdog un Pi bloccato resta bloccato finché qualcuno non lo stacca
 watchdog=$(systemctl show -p RuntimeWatchdogUSec --value 2>/dev/null)
 if [[ -n "$watchdog" && "$watchdog" != "0" && "$watchdog" != "infinity" ]]; then
-    report OK "voce 19" "watchdog attivo ($watchdog)"
+    report OK "voce 21" "watchdog attivo ($watchdog)"
 else
-    report ATTENZIONE "voce 19" "watchdog non attivo: un blocco non si risolve da solo"
+    report ATTENZIONE "voce 21" "watchdog non attivo: un blocco non si risolve da solo"
 fi
 
-# Voce 20: conta l'età dell'ultimo backup, non la sua esistenza; e se sta sullo stesso
+# Voce 21: un riavvio ordinato chiude il journal con la sequenza di arresto, un blocco lo
+# interrompe su una riga qualsiasi. Si guardano gli avvii finiti negli ultimi 60 giorni;
+# la data di inizio del journal dice fin dove arriva il controllo
+if ! is_root; then report SALTATO "voce 21" "serve sudo per leggere il journal"
+elif ! has python3; then report SALTATO "voce 21" "serve python3"
+else
+    boots=$(python3 - << 'PYEOF'
+import json, re, subprocess, time
+from datetime import datetime
+ARRESTO = re.compile(r"Journal stopped|Reached target.*(Reboot|Power-Off|Power Off|Halt|Shutdown|Final Step)|systemd-shutdown")
+def journal(*args):
+    return subprocess.run(["journalctl", "--no-pager", *args], capture_output=True, text=True, check=True).stdout
+# Le righe si stampano solo alla fine: un controllo interrotto a metà non deve sembrare un OK
+try:
+    boots = json.loads(journal("--list-boots", "-o", "json"))
+    righe = [datetime.fromtimestamp(min(int(b["first_entry"]) for b in boots) / 1e6).strftime("%Y-%m-%d")]
+    for b in boots:
+        if int(b["index"]) < 0 and time.time() - int(b["last_entry"]) / 1e6 < 60 * 86400:
+            coda = journal("-b", b["boot_id"], "-n", "30").splitlines()
+            if not any(ARRESTO.search(r) for r in coda):
+                righe.append(datetime.fromtimestamp(int(b["last_entry"]) / 1e6).strftime("%Y-%m-%d %H:%M"))
+except (OSError, ValueError, KeyError, subprocess.CalledProcessError):
+    righe = ["-1"]
+print("\n".join(righe))
+PYEOF
+)
+    since=$(head -1 <<< "$boots"); unclean=$(tail -n +2 <<< "$boots")
+    if [[ -z "$since" || "$since" == "-1" ]]; then report SALTATO "voce 21" "elenco degli avvii non leggibile"
+    elif [[ -z "$unclean" ]]; then report OK "voce 21" "nessun riavvio non ordinato dal $since, l'inizio del journal"
+    else
+        report ATTENZIONE "voce 21" "avvii finiti senza la sequenza di arresto, cioè un blocco:"
+        while read -r end; do detail "$end"; done <<< "$unclean"
+    fi
+fi
+
+# Voce 22: conta l'età dell'ultimo backup, non la sua esistenza; e se sta sullo stesso
 # disco del sistema, un guasto del disco porta via dati e backup insieme
 root_dev=$(df --output=source / | tail -1)
 check_backups() {   # check_backups ETICHETTA CARTELLA SCHEMA GIORNI_MASSIMI
     local newest days
     newest=$(ls -t "$2"/$3 2>/dev/null | head -1)
     if [[ -z "$newest" ]]; then
-        report ATTENZIONE "voce 20" "$1: nessun backup trovato"
+        report ATTENZIONE "voce 22" "$1: nessun backup trovato"
         return
     fi
     days=$(age_days "$newest")
-    if [[ "$days" -gt "$4" ]]; then report ATTENZIONE "voce 20" "$1: l'ultimo backup ha $days giorni"
-    else report OK "voce 20" "$1: l'ultimo backup ha $days giorni"; fi
+    if [[ "$days" -gt "$4" ]]; then report ATTENZIONE "voce 22" "$1: l'ultimo backup ha $days giorni"
+    else report OK "voce 22" "$1: l'ultimo backup ha $days giorni"; fi
     [[ "$(df --output=source "$2" | tail -1)" == "$root_dev" ]] \
         && detail "sta sullo stesso disco del sistema: serve anche una copia altrove"
 }
 
-if [[ -z "$HA_CONFIG" ]]; then report SALTATO "voce 20" "Home Assistant non trovato"
-elif ! is_root; then report SALTATO "voce 20" "serve sudo per leggere i backup di Home Assistant"
+if [[ -z "$HA_CONFIG" ]]; then report SALTATO "voce 22" "Home Assistant non trovato"
+elif ! is_root; then report SALTATO "voce 22" "serve sudo per leggere i backup di Home Assistant"
 else check_backups "Home Assistant" "$HA_CONFIG/backups" '*.tar' 7; fi
 
 if [[ -z "$IMMICH_CONTAINER" ]]; then
-    report SALTATO "voce 20" "Immich non trovato"
+    report SALTATO "voce 22" "Immich non trovato"
 else
     # La cartella delle foto è /data nelle versioni recenti e /usr/src/app/upload nelle
     # installazioni più vecchie; un container può averle entrambe, e una può essere vuota
@@ -245,9 +295,9 @@ else
         [[ -n "$src" ]] && any_mount="$src"
         if [[ -n "$src" && -d "$src/backups" ]]; then upload="$src"; break; fi
     done
-    if ! is_root; then report SALTATO "voce 20" "serve sudo per leggere i backup di Immich"
-    elif [[ -z "$any_mount" ]]; then report SALTATO "voce 20" "cartella delle foto di Immich non trovata"
-    elif [[ -z "$upload" ]]; then report ATTENZIONE "voce 20" "Immich non salva copie del database: attivale nelle impostazioni"
+    if ! is_root; then report SALTATO "voce 22" "serve sudo per leggere i backup di Immich"
+    elif [[ -z "$any_mount" ]]; then report SALTATO "voce 22" "cartella delle foto di Immich non trovata"
+    elif [[ -z "$upload" ]]; then report ATTENZIONE "voce 22" "Immich non salva copie del database: attivale nelle impostazioni"
     else check_backups "Database di Immich" "$upload/backups" 'immich-db-backup-*.sql.gz' 3; fi
 fi
 

@@ -20,9 +20,11 @@ Per ogni scelta c'è cosa ho scartato e perché. Le scelte nate da un guasto (or
 
 ### Qualità dell'aria dalle centraline ufficiali
 
-**Scartato:** WAQI, e Open-Meteo.
+**Scartato:** WAQI, Open-Meteo, e il canale quasi in tempo reale delle stesse centraline.
 
-**Perché:** le centraline WAQI della mia zona erano ferme da mesi senza che il servizio lo dicesse. Open-Meteo risponde sempre, ma i suoi valori vengono da un modello calcolato su una griglia di circa 11 km. Volevo misure vere, e OpenAQ pubblica quelle delle centraline dell'agenzia regionale per l'ambiente. Di qualunque fonte conviene controllare la data dell'ultima misura, perché un dato che arriva può essere vecchio di mesi.
+**Perché:** le centraline WAQI della mia zona erano ferme da mesi senza che il servizio lo dicesse. Open-Meteo risponde sempre, ma i suoi valori vengono da un modello calcolato su una griglia di circa 11 km. Volevo misure vere, e OpenAQ pubblica quelle delle centraline dell'agenzia regionale per l'ambiente, in due canali. Quello europeo, quasi in tempo reale, a novembre 2026 si è fermato per settimane. Quello dell'agenzia pubblica con due o tre giorni di ritardo, ma con regolarità, e ho scelto lui, con la data della misura accanto a ogni valore e un'età massima oltre la quale il valore sparisce ([voce 19](controlla.md)).
+
+Per l'andamento di oggi uso un sensore a basso costo pubblicato su OpenAQ, a qualche chilometro da casa. Misura solo il particolato fine, che dipende soprattutto dal meteo e cambia poco da un quartiere all'altro, e lo tengo come indicazione dell'andamento in città.
 
 ## Come organizzarlo
 

@@ -16,8 +16,8 @@ Gli avvisi arrivano su Telegram e seguono due principi.
 
 | Avviso | Quando | Dettagli |
 |---|---|---|
-| Pi riavviato | Home Assistant parte e il Pi è acceso da meno di mezz'ora | [voce 19](controlla.md) |
-| Bluetooth bloccato | I sensori Bluetooth smettono di aggiornarsi, poi il ritorno | [voce 17](controlla.md) |
+| Pi riavviato | Home Assistant parte e il Pi è acceso da meno di mezz'ora | [voce 21](controlla.md) |
+| Bluetooth bloccato | I sensori Bluetooth smettono di aggiornarsi, poi il ritorno | [voce 18](controlla.md) |
 | Immich irraggiungibile | La porta non risponde da 10 minuti, poi il ritorno | più sotto |
 | Aggiornamento di un container | Diun trova una versione nuova | più sotto |
 | Aggiornamenti del sistema | `apt` ha pacchetti da aggiornare | |
@@ -37,7 +37,7 @@ command_line:
       scan_interval: 300
 ```
 
-Vale `200` quando Immich risponde. L'avviso di ritorno è legato a quello di guasto con `wait_for_trigger`, come spiegato nella [voce 17](controlla.md).
+Vale `200` quando Immich risponde. L'avviso di ritorno è legato a quello di guasto con `wait_for_trigger`, come spiegato nella [voce 18](controlla.md).
 
 Per ogni servizio importante conviene un controllo così, fatto dalla rete come lo usa il telefono.
 
@@ -60,4 +60,4 @@ environment:
 
 ## Lo stato di Docker
 
-Home Assistant legge lo stato dei container con il componente `monitor_docker` di HACS, attraverso un proxy che lascia passare solo le letture. Il socket di Docker gli darebbe il controllo completo del Pi ([voce 11](controlla.md)). Gli interruttori della dashboard per accendere e spegnere i servizi li sto rivedendo, e per questo non ne descrivo il meccanismo.
+Home Assistant legge lo stato dei container con il componente non ufficiale `monitor_docker`, installato dal Marketplace, attraverso un proxy che lascia passare solo le letture. Il socket di Docker gli darebbe il controllo completo del Pi ([voce 11](controlla.md)). Gli interruttori della dashboard per accendere e spegnere i servizi li sto rivedendo, e per questo non ne descrivo il meccanismo.

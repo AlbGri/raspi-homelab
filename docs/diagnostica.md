@@ -18,7 +18,7 @@ less controlla-homelab.sh        # leggilo prima: si lancia con sudo
 sudo bash controlla-homelab.sh
 ```
 
-Senza `sudo` funziona lo stesso, ma salta i controlli che leggono il registro del kernel e i file di Home Assistant. Home Assistant e Immich li trova da solo, dal nome dell'immagine.
+Senza `sudo` funziona lo stesso, ma salta i controlli che leggono il journal e i file di Home Assistant. Home Assistant e Immich li trova da solo, dal nome dell'immagine.
 
 ## Cosa controlla
 
@@ -31,10 +31,11 @@ Senza `sudo` funziona lo stesso, ma salta i controlli che leggono il registro de
 | Nessun file singolo montato in scrittura | [8](controlla.md) |
 | Home Assistant ha il tempo di chiudere il database | [10](controlla.md) |
 | Immagini senza nome che si accumulano | [13](controlla.md) |
-| Nessuna automazione verso dispositivi che non esistono più | [14](controlla.md) |
-| Reset del disco USB | [18](controlla.md) |
-| Watchdog attivo | [19](controlla.md) |
-| Età dei backup di Home Assistant e di Immich, e se stanno sullo stesso disco del sistema | [20](controlla.md) |
+| Container avviati a mano, fuori da ogni compose, unhealthy o in riavvio continuo | [15](controlla.md) |
+| Nessuna automazione verso dispositivi che non esistono più | [16](controlla.md) |
+| Reset del disco USB | [20](controlla.md) |
+| Watchdog attivo, e nessun riavvio non ordinato fra quelli che il journal conserva | [21](controlla.md) |
+| Età dei backup di Home Assistant e di Immich, e se stanno sullo stesso disco del sistema | [22](controlla.md) |
 
 Le altre voci non si possono verificare con uno script, perché dipendono dal router, da come sono scritte le notifiche o da una prova che va fatta a mano.
 
@@ -45,8 +46,8 @@ OK          base     disco di sistema al 31%
 ATTENZIONE  voce 1   NTP punta a nomi: pool.ntp.org
 OK          voce 7   daemon.json limita la dimensione dei log
 ATTENZIONE  voce 7   container creati senza limite ai log, da ricreare: pihole
-SALTATO     voce 18  nessun disco USB con driver uas
-OK          voce 20  Database di Immich: l'ultimo backup ha 0 giorni
+SALTATO     voce 20  nessun disco USB con driver uas
+OK          voce 22  Database di Immich: l'ultimo backup ha 0 giorni
                      sta sullo stesso disco del sistema: serve anche una copia altrove
 
 Risultato: 3 OK, 2 da guardare, 1 saltati.
