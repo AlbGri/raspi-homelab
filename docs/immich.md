@@ -52,7 +52,7 @@ Le foto sono file, ma album, volti, persone, date e posizioni stanno nel databas
 Immich copia il database ogni notte da sé (si attiva nelle impostazioni di amministrazione), nella cartella `backups` dentro quella delle foto. Due cose da sapere:
 
 - **l'ora nel nome del file è UTC**: le 02:00 del nome sono le 03:00 d'inverno e le 04:00 d'estate
-- **non passa da cron**: lo pianifica Immich al suo interno, e chi cerca i backup nel crontab conclude che non esistono, come è successo a me. La [voce 22](controlla.md) spiega come cercarli per nome, e perché serve anche una copia su un altro disco
+- **non passa da cron**: lo pianifica Immich al suo interno, e chi cerca i backup nel crontab conclude che non esistono, come è successo a me. La [voce 23](controlla.md) spiega come cercarli per nome, e perché serve anche una copia su un altro disco
 
 ## Ripristinare il database: la procedura provata
 

@@ -271,22 +271,22 @@ check_backups() {   # check_backups ETICHETTA CARTELLA SCHEMA GIORNI_MASSIMI
     local newest days
     newest=$(ls -t "$2"/$3 2>/dev/null | head -1)
     if [[ -z "$newest" ]]; then
-        report ATTENZIONE "voce 22" "$1: nessun backup trovato"
+        report ATTENZIONE "voce 23" "$1: nessun backup trovato"
         return
     fi
     days=$(age_days "$newest")
-    if [[ "$days" -gt "$4" ]]; then report ATTENZIONE "voce 22" "$1: l'ultimo backup ha $days giorni"
-    else report OK "voce 22" "$1: l'ultimo backup ha $days giorni"; fi
+    if [[ "$days" -gt "$4" ]]; then report ATTENZIONE "voce 23" "$1: l'ultimo backup ha $days giorni"
+    else report OK "voce 23" "$1: l'ultimo backup ha $days giorni"; fi
     [[ "$(df --output=source "$2" | tail -1)" == "$root_dev" ]] \
         && detail "sta sullo stesso disco del sistema: serve anche una copia altrove"
 }
 
-if [[ -z "$HA_CONFIG" ]]; then report SALTATO "voce 22" "Home Assistant non trovato"
-elif ! is_root; then report SALTATO "voce 22" "serve sudo per leggere i backup di Home Assistant"
+if [[ -z "$HA_CONFIG" ]]; then report SALTATO "voce 23" "Home Assistant non trovato"
+elif ! is_root; then report SALTATO "voce 23" "serve sudo per leggere i backup di Home Assistant"
 else check_backups "Home Assistant" "$HA_CONFIG/backups" '*.tar' 7; fi
 
 if [[ -z "$IMMICH_CONTAINER" ]]; then
-    report SALTATO "voce 22" "Immich non trovato"
+    report SALTATO "voce 23" "Immich non trovato"
 else
     # La cartella delle foto è /data nelle versioni recenti e /usr/src/app/upload nelle
     # installazioni più vecchie; un container può averle entrambe, e una può essere vuota
@@ -296,9 +296,9 @@ else
         [[ -n "$src" ]] && any_mount="$src"
         if [[ -n "$src" && -d "$src/backups" ]]; then upload="$src"; break; fi
     done
-    if ! is_root; then report SALTATO "voce 22" "serve sudo per leggere i backup di Immich"
-    elif [[ -z "$any_mount" ]]; then report SALTATO "voce 22" "cartella delle foto di Immich non trovata"
-    elif [[ -z "$upload" ]]; then report ATTENZIONE "voce 22" "Immich non salva copie del database: attivale nelle impostazioni"
+    if ! is_root; then report SALTATO "voce 23" "serve sudo per leggere i backup di Immich"
+    elif [[ -z "$any_mount" ]]; then report SALTATO "voce 23" "cartella delle foto di Immich non trovata"
+    elif [[ -z "$upload" ]]; then report ATTENZIONE "voce 23" "Immich non salva copie del database: attivale nelle impostazioni"
     else check_backups "Database di Immich" "$upload/backups" 'immich-db-backup-*.sql.gz' 3; fi
 fi
 

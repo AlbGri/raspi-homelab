@@ -35,7 +35,7 @@ Senza `sudo` funziona lo stesso, ma salta i controlli che leggono il journal e i
 | Nessuna automazione verso dispositivi che non esistono più | [16](controlla.md) |
 | Reset del disco USB | [20](controlla.md) |
 | Watchdog attivo, e nessun riavvio non ordinato fra quelli che il journal conserva | [21](controlla.md) |
-| Età dei backup di Home Assistant e di Immich, e se stanno sullo stesso disco del sistema | [22](controlla.md) |
+| Età dei backup di Home Assistant e di Immich, e se stanno sullo stesso disco del sistema | [23](controlla.md) |
 
 Le altre voci non si possono verificare con uno script, perché dipendono dal router, da come sono scritte le notifiche o da una prova che va fatta a mano.
 
@@ -47,7 +47,7 @@ ATTENZIONE  voce 1   NTP punta a nomi: pool.ntp.org
 OK          voce 7   daemon.json limita la dimensione dei log
 ATTENZIONE  voce 7   container creati senza limite ai log, da ricreare: pihole
 SALTATO     voce 20  nessun disco USB con driver uas
-OK          voce 22  Database di Immich: l'ultimo backup ha 0 giorni
+OK          voce 23  Database di Immich: l'ultimo backup ha 0 giorni
                      sta sullo stesso disco del sistema: serve anche una copia altrove
 
 Risultato: 3 OK, 2 da guardare, 1 saltati.

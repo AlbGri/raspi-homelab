@@ -96,7 +96,7 @@ Mentre Pi-hole si riavvia, la casa resta senza DNS per qualche secondo. Se non r
   ```
 
   A dicembre 2026 ne è uscita una che avevo dimenticato, quella del router.
-- Controllare che il backup della notte esista ([voce 22](controlla.md))
+- Controllare che il backup della notte esista ([voce 23](controlla.md))
 - Annotare gli errori che il registro mostra già adesso, raggruppati per componente, per confrontarli dopo:
 
   ```bash

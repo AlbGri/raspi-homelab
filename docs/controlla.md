@@ -1,6 +1,6 @@
 # Controlla il tuo homelab
 
-Ventitré controlli da fare su un Raspberry Pi con Docker e Home Assistant. Quasi tutti nascono da un problema che ho avuto io, e nessuno richiede di comprare qualcosa.
+Ventiquattro controlli da fare su un Raspberry Pi con Docker e Home Assistant. Quasi tutti nascono da un problema che ho avuto io, e nessuno richiede di comprare qualcosa.
 
 I guasti che mi sono costati di più non hanno dato nessun errore: notifiche mute per due giorni, il Bluetooth fermo per tre, un blocco del Pi che nessuno ha notato. Per questo ogni voce dice anche come accorgersene. Per me un guasto è risolto solo quando c'è un controllo automatico che lo noterebbe la volta successiva.
 
@@ -565,7 +565,56 @@ Non usare per questo l'ora dell'ultimo avvio di System Monitor, che su un Pi sen
 
 Il controllo dei riavvii va fatto più spesso di quanto dura il journal. Lo [script di controllo](diagnostica.md) cerca gli avvii finiti senza la sequenza di arresto, e lo lancio a ogni sessione mensile.
 
-### 22. I backup esistono, sono recenti, stanno su un altro disco, e ne hai ripristinato uno
+### 22. I container che crescono hanno un tetto di memoria
+
+**Controlla.** Che swap usa il Pi, e quali container hanno un tetto:
+
+```bash
+swapon --show
+docker inspect --format '{{.Name}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' $(docker ps -aq)
+```
+
+Il primo numero è il tetto in byte, e `0` vuol dire nessun tetto. Il secondo è il tetto compreso lo swap. Se è uguale al primo, il container non può usare lo swap.
+
+Poi se il kernel applica davvero i tetti:
+
+```bash
+docker info 2>&1 | grep -i 'limit support'
+```
+
+Nessuna risposta va bene. `No memory limit support` o `No swap limit support` vogliono dire che il kernel non ha il controllo della memoria attivo, come sulle vecchie Raspberry Pi OS, e Docker accetta i tetti del compose ma li ignora senza errori.
+
+Infine se il kernel ha già dovuto uccidere qualcosa per mancanza di memoria:
+
+```bash
+sudo journalctl -k --no-pager | grep 'oom-kill:constraint='
+```
+
+`CONSTRAINT_MEMCG` è un container ucciso perché ha superato il suo tetto. `CONSTRAINT_NONE` vuol dire che è finita la RAM del Pi, un passo prima del blocco. Il comando vede solo il periodo che il journal conserva, da me circa un mese, quindi nessuna riga non esclude uccisioni più vecchie.
+
+**Perché.** A dicembre 2026 ho caricato su Immich le foto di una fotocamera, 324 file fra JPEG e RAW, 7 GB. Sei minuti dopo il Pi si è bloccato, e con lui il DNS di casa, finché il watchdog non l'ha fatto ripartire ([voce 21](controlla.md)). Il journal non aveva niente. Home Assistant però registra la RAM usata: 2 GB, 3,2 GB cinque minuti dopo, poi più niente, perché si era fermato anche lui due minuti prima del blocco.
+
+Quando la RAM finisce, il kernel dovrebbe uccidere un processo e andare avanti. Il mio swap però è `zram`, memoria compressa dentro la RAM stessa. Il kernel passa il tempo a comprimere e decomprimere, non arriva a uccidere niente, e il sistema si pianta. Con un tetto il conto si fa per container: chi lo supera viene ucciso subito, Docker lo riavvia e il resto del Pi non se ne accorge. Nei caricamenti successivi il kernel ha ucciso il server di Immich cinque volte, con `CONSTRAINT_MEMCG`, e il Pi è rimasto acceso.
+
+Il blocco di ottobre della voce 21 era probabilmente la stessa cosa, perché è avvenuto di notte, mentre girano i lavori di Immich. Senza dati resta un'ipotesi.
+
+**Correggi.** Nel compose, per i container che possono crescere. Questi sono i miei, su 3,7 GB di RAM:
+
+```yaml
+services:
+  immich-server:
+    mem_limit: 1536m
+    memswap_limit: 1536m
+  immich-machine-learning:
+    mem_limit: 1280m
+    memswap_limit: 1280m
+```
+
+`memswap_limit` uguale a `mem_limit` toglie lo swap al container. È lo swap a trasformare la memoria finita in un blocco lento invece che in un errore rapido. Il tetto vale solo per un container creato dopo la modifica. Un `docker start` del container vecchio non lo applica, serve `docker compose up -d`, oppure `up --no-start` per uno che deve restare spento.
+
+Un container ucciso più volte va capito prima di alzargli il tetto. Da me era lo sviluppo dei RAW per le anteprime. Con "Prefer embedded preview" Immich usa l'anteprima già contenuta nel file, e l'import successivo è finito in sei minuti e mezzo senza uccisioni.
+
+### 23. I backup esistono, sono recenti, stanno su un altro disco, e ne hai ripristinato uno
 
 **Controlla.** Quattro domande:
 
@@ -595,7 +644,7 @@ sudo find / -xdev -iname '*backup*' -mtime -3 2>/dev/null
 
 ## VPN
 
-### 23. Ogni client della VPN ha la chiave pre-condivisa, e sai come revocarlo
+### 24. Ogni client della VPN ha la chiave pre-condivisa, e sai come revocarlo
 
 **Controlla.** Quali client WireGuard hanno la chiave pre-condivisa (PSK). Il comando dice solo se c'è, senza stamparla:
 
@@ -615,6 +664,6 @@ Un telefono perso apre la VPN a chi riesce a sbloccarlo, e con un tunnel complet
 
 ## Se ne fai solo tre
 
-- la **22**, perché senza un backup provato un guasto del disco porta via tutto
+- la **23**, perché senza un backup provato un guasto del disco porta via tutto
 - la **18**, perché un avviso mai visto scattare può non funzionare proprio quando serve
 - la **1**, se sul Pi gira Unbound: è l'unica che può lasciare tutta la casa senza internet a ogni riavvio dopo qualche giorno di Pi spento
