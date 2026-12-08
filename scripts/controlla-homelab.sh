@@ -157,9 +157,10 @@ else
     else report OK "voce 13" "$dangling immagini senza nome"; fi
 
     # Voce 15: un container fuori da ogni compose l'ha lanciato qualcuno a mano, e nessun
-    # file ricorda che esiste; uno unhealthy o in riavvio continuo è acceso ma non funziona
+    # file ricorda che esiste; uno unhealthy o in riavvio continuo è acceso ma non funziona.
+    # Senza -a per unhealthy: un container fermo conserva l'ultimo stato di salute
     loose=$(docker ps -a --format '{{.Names}}|{{.Label "com.docker.compose.project"}}' | awk -F'|' '$2 == "" {print $1}')
-    sick=$(docker ps -a --filter health=unhealthy --format '{{.Names}}')
+    sick=$(docker ps --filter health=unhealthy --format '{{.Names}}')
     looping=$(docker ps -a --filter status=restarting --format '{{.Names}}')
     if [[ -z "$loose" ]]; then report OK "voce 15" "ogni container appartiene a un compose"
     else report ATTENZIONE "voce 15" "container avviati a mano, fuori da ogni compose: $(tr '\n' ' ' <<< "$loose")"; fi

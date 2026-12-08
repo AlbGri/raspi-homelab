@@ -302,8 +302,8 @@ Per ognuna, nella pagina delle versioni del progetto: la linea che hai fissato r
 ```bash
 # fuori da ogni compose: la seconda colonna è vuota
 docker ps -a --format '{{.Names}}\t{{.Label "com.docker.compose.project"}}'
-# malati o in riavvio continuo
-docker ps -a --filter health=unhealthy --format '{{.Names}}'
+# malati (solo i container accesi: uno fermo conserva l'ultimo stato) o in riavvio continuo
+docker ps --filter health=unhealthy --format '{{.Names}}'
 docker ps -a --filter status=restarting --format '{{.Names}}'
 ```
 
