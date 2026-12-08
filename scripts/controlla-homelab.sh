@@ -270,6 +270,8 @@ fi
 if $docker_ok; then
     if docker info 2>&1 | grep -qiE 'no (memory|swap) limit support'; then
         report ATTENZIONE "voce 22" "il kernel non applica i tetti di memoria: Docker li accetta e li ignora"
+    else
+        report OK "voce 22" "il kernel applica i tetti di memoria"
     fi
     for c in "$IMMICH_CONTAINER" "$(find_container 'immich-machine-learning')"; do
         [[ -z "$c" ]] && continue
@@ -292,16 +294,19 @@ else
     global=$(grep -c 'CONSTRAINT_NONE' <<< "$oom")
     killed=$(grep -a 'CONSTRAINT_MEMCG' <<< "$oom" \
         | sed -nE 's/.*task_memcg=[^,]*docker[-/]([0-9a-f]{12}).*/\1/p' | sort | uniq -c)
-    [[ "$global" -gt 0 ]] && report ATTENZIONE "voce 22" "processi uccisi perché la RAM del Pi era finita: $global. Il passo successivo è il blocco"
+    if [[ "$global" -gt 0 ]]; then
+        report ATTENZIONE "voce 22" "processi uccisi perché la RAM del Pi era finita: $global. Il passo successivo è il blocco"
+    else
+        report OK "voce 22" "nessun processo ucciso perché la RAM del Pi era finita"
+    fi
     if [[ -n "$killed" ]]; then
         report ATTENZIONE "voce 22" "container uccisi per aver superato il tetto (quante volte), da capire prima di alzarlo:"
         while read -r n id; do
             name=$($docker_ok && docker ps -a --no-trunc --format '{{.ID}} {{.Names}}' | awk -v id="$id" 'index($1, id) == 1 {print $2}')
             detail "${name:-container ricreato, ID $id}: $n"
         done <<< "$killed"
-    fi
-    if [[ "$global" -eq 0 && -z "$killed" ]]; then
-        report OK "voce 22" "nessuna uccisione per mancanza di memoria nel journal del kernel"
+    else
+        report OK "voce 22" "nessun container ucciso per aver superato il tetto"
     fi
 fi
 
