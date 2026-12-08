@@ -8,6 +8,8 @@ Lo script di controllo conta in modo corretto le immagini senza nome anche con D
 
 La sessione mensile di aggiornamento ha i passi imparati a dicembre: una copia di riserva che non si sovrascrive, come capire se l'aggiornamento è avvenuto davvero, le verifiche del proxy di Docker, di go2rtc e di Diun, e un riavvio finale. La riga su WireGuard era sbagliata, perché la versione fissata non riceve più correzioni. HACS è diventato il Marketplace di Home Assistant.
 
+La pagina su Home Assistant spiega come accendo e spengo i servizi dalla dashboard, con una chiave SSH che può lanciare un solo script e solo i comandi che quello ammette.
+
 ## Novembre 2026
 
 Testi riletti in tutte le pagine: frasi più piane, meno formule ripetute, e il percorso di una richiesta DNS come elenco numerato invece che come schema.

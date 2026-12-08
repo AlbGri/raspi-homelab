@@ -60,4 +60,65 @@ environment:
 
 ## Lo stato di Docker
 
-Home Assistant legge lo stato dei container con il componente non ufficiale `monitor_docker`, installato dal Marketplace, attraverso un proxy che lascia passare solo le letture. Il socket di Docker gli darebbe il controllo completo del Pi ([voce 11](controlla.md)). Gli interruttori della dashboard per accendere e spegnere i servizi li sto rivedendo, e per questo non ne descrivo il meccanismo.
+Home Assistant legge lo stato dei container con il componente non ufficiale `monitor_docker`, installato dal Marketplace, attraverso un proxy che lascia passare solo le letture. Il socket di Docker gli darebbe il controllo completo del Pi ([voce 11](controlla.md)).
+
+## Accendere e spegnere i servizi dalla dashboard
+
+Il proxy di Docker lascia passare solo le letture, quindi per accendere e spegnere un container Home Assistant passa da un'altra strada. Un `shell_command` apre una connessione SSH verso il Pi stesso, con una chiave dedicata, e lancia `docker start` o `docker stop`:
+
+```yaml
+shell_command:
+  docker_start_jellyfin: "ssh -i /root/.ssh/<chiave> -o StrictHostKeyChecking=accept-new <utente>@localhost 'docker start jellyfin'"
+  docker_stop_jellyfin: "ssh -i /root/.ssh/<chiave> -o StrictHostKeyChecking=accept-new <utente>@localhost 'docker stop jellyfin'"
+```
+
+Nel container il file `known_hosts` non sopravvive a una ricreazione, e senza `accept-new` al primo collegamento ssh chiede conferma e, senza un terminale, si ferma con `Host key verification failed`. Con `accept-new` la chiave del Pi si accetta la prima volta e si rifiuta se cambia.
+
+Senza limiti quella chiave esegue qualsiasi comando, con i permessi dell'utente che la accetta. Se l'utente è nel gruppo `docker` vuol dire di fatto root. Per questo in `authorized_keys`, sulla riga della chiave di Home Assistant, ci sono due opzioni davanti alla chiave:
+
+```
+command="/usr/local/bin/ha-ssh-gate.sh",restrict ssh-ed25519 AAAA...
+```
+
+`command=` esegue sempre lo stesso script, qualunque cosa chieda Home Assistant, e il comando chiesto arriva allo script nella variabile `SSH_ORIGINAL_COMMAND`. `restrict` toglie terminale, inoltro delle porte e agente. Lo script confronta la richiesta con le forme ammesse e lancia lui il comando, con argomenti fissi. Tutto il resto lo rifiuta e lo registra nel journal.
+
+```bash
+#!/bin/bash
+# Unico comando che la chiave SSH di Home Assistant può eseguire: lo impone command= in
+# authorized_keys. Accetta solo le forme elencate qui, tutto il resto è rifiutato e registrato.
+set -u
+readonly ALLOWED=(dozzle jellyfin)
+cmd="${SSH_ORIGINAL_COMMAND:-}"
+
+reject() {
+    logger -t ha-ssh-gate "rifiutato: $cmd"
+    echo "rifiutato" >&2
+    exit 1
+}
+
+case "$cmd" in
+    "docker start "*|"docker stop "*)
+        read -r _ action name extra <<< "$cmd"
+        [[ -z "$extra" ]] || reject
+        for allowed in "${ALLOWED[@]}"; do
+            [[ "$name" == "$allowed" ]] && exec docker "$action" "$name"
+        done
+        reject
+        ;;
+    *) reject ;;
+esac
+```
+
+La richiesta non viene mai eseguita come testo, quindi `docker stop dozzle; id` o `$(id)` vengono rifiutati. Un container nuovo da accendere dalla dashboard va aggiunto in `ALLOWED`. Da me l'elenco ha undici container, più due comandi fissi di manutenzione, il riavvio di tutto e la pulizia delle immagini.
+
+La prova si fa dal container di Home Assistant, con un comando ammesso e uno vietato, poi un interruttore vero dalla dashboard:
+
+```bash
+docker exec homeassistant ssh -i /root/.ssh/<chiave> -o StrictHostKeyChecking=accept-new <utente>@localhost 'docker stop dozzle'
+docker exec homeassistant ssh -i /root/.ssh/<chiave> -o StrictHostKeyChecking=accept-new <utente>@localhost 'id'   # risponde "rifiutato"
+sudo journalctl -t ha-ssh-gate -n 5 --no-pager
+```
+
+Mentre si modifica `authorized_keys` conviene tenere aperta una seconda sessione SSH. Se la propria riga viene rovinata, quella sessione resta l'unico accesso al Pi.
+
+Il limite vale per questa chiave. Quello che Home Assistant può fare sul Pi dipende anche da cosa gli dai nel container: le cartelle e i socket condivisi con l'host, la rete dell'host, le capability in più come `NET_ADMIN`. Ognuna va guardata a parte.
