@@ -35,6 +35,7 @@ Senza `sudo` funziona lo stesso, ma salta i controlli che leggono il journal e i
 | Nessuna automazione verso dispositivi che non esistono più | [16](controlla.md) |
 | Reset del disco USB | [20](controlla.md) |
 | Watchdog attivo, e nessun riavvio non ordinato fra quelli che il journal conserva | [21](controlla.md) |
+| Tetti di memoria dei container di Immich applicati davvero, e container uccisi per memoria esaurita | [22](controlla.md) |
 | Età dei backup di Home Assistant e di Immich, e se stanno sullo stesso disco del sistema | [23](controlla.md) |
 
 Le altre voci non si possono verificare con uno script, perché dipendono dal router, da come sono scritte le notifiche o da una prova che va fatta a mano.

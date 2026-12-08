@@ -4,7 +4,7 @@
 
 Controlla il tuo homelab passa a ventiquattro voci. Quelle nuove riguardano Diun che tace quando la versione fissata di un'immagine è stata abbandonata, i container dimenticati o malati, i container senza un tetto di memoria, i sensori che ripetono l'ultimo valore quando la fonte si ferma, e la chiave pre-condivisa della VPN. Le due voci sulle notifiche perse sono diventate una. La voce sul firewall copre anche il DNS delle build, e quella sul Pi bloccato spiega come riconoscere un blocco nel journal e per quanto tempo il journal lo ricorda. Dalla 14 in poi i numeri delle voci sono cambiati.
 
-Lo script di controllo conta in modo corretto le immagini senza nome anche con Docker 29, dove prima l'avviso scattava a vuoto. Controlla anche i container fuori da ogni compose, malati o in riavvio continuo, e i riavvii non ordinati.
+Lo script di controllo conta in modo corretto le immagini senza nome anche con Docker 29, dove prima l'avviso scattava a vuoto. Controlla anche i container fuori da ogni compose, malati o in riavvio continuo, i riavvii non ordinati, i tetti di memoria dei container di Immich e i container uccisi per memoria esaurita.
 
 La sessione mensile di aggiornamento ha i passi imparati a dicembre: una copia di riserva che non si sovrascrive, come capire se l'aggiornamento è avvenuto davvero, le verifiche del proxy di Docker, di go2rtc e di Diun, e un riavvio finale. La riga su WireGuard era sbagliata, perché la versione fissata non riceve più correzioni. HACS è diventato il Marketplace di Home Assistant.
 

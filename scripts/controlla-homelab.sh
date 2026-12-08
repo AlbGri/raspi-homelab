@@ -264,7 +264,48 @@ PYEOF
     fi
 fi
 
-# Voce 22: conta l'età dell'ultimo backup, non la sua esistenza; e se sta sullo stesso
+# Voce 22: con lo swap zram la RAM finita blocca il Pi invece di dare un errore, e un tetto
+# limita il danno al container che lo supera. Docker accetta i tetti anche se il kernel non
+# li applica, e lo dice solo in docker info
+if $docker_ok; then
+    if docker info 2>&1 | grep -qiE 'no (memory|swap) limit support'; then
+        report ATTENZIONE "voce 22" "il kernel non applica i tetti di memoria: Docker li accetta e li ignora"
+    fi
+    for c in "$IMMICH_CONTAINER" "$(find_container 'immich-machine-learning')"; do
+        [[ -z "$c" ]] && continue
+        read -r limit swap <<< "$(docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}' "$c")"
+        if [[ "${limit:-0}" -eq 0 ]]; then
+            report ATTENZIONE "voce 22" "$c senza tetto di memoria (se è nel compose, il container va ricreato)"
+        elif [[ "$swap" != "$limit" ]]; then
+            report ATTENZIONE "voce 22" "$c ha un tetto di $((limit / 1048576)) MB ma può usare lo swap"
+        else
+            report OK "voce 22" "$c ha un tetto di $((limit / 1048576)) MB senza swap"
+        fi
+    done
+fi
+
+# Voce 22: _TRANSPORT=kernel e non -k, che vede solo l'avvio in corso: le uccisioni che
+# precedono un blocco stanno nell'avvio prima
+if ! is_root; then report SALTATO "voce 22" "serve sudo per leggere il journal del kernel"
+else
+    oom=$(journalctl _TRANSPORT=kernel --no-pager 2>/dev/null | grep -a 'oom-kill:constraint=')
+    global=$(grep -c 'CONSTRAINT_NONE' <<< "$oom")
+    killed=$(grep -a 'CONSTRAINT_MEMCG' <<< "$oom" \
+        | sed -nE 's/.*task_memcg=[^,]*docker[-/]([0-9a-f]{12}).*/\1/p' | sort | uniq -c)
+    [[ "$global" -gt 0 ]] && report ATTENZIONE "voce 22" "processi uccisi perché la RAM del Pi era finita: $global. Il passo successivo è il blocco"
+    if [[ -n "$killed" ]]; then
+        report ATTENZIONE "voce 22" "container uccisi per aver superato il tetto (quante volte), da capire prima di alzarlo:"
+        while read -r n id; do
+            name=$($docker_ok && docker ps -a --no-trunc --format '{{.ID}} {{.Names}}' | awk -v id="$id" 'index($1, id) == 1 {print $2}')
+            detail "${name:-container ricreato, ID $id}: $n"
+        done <<< "$killed"
+    fi
+    if [[ "$global" -eq 0 && -z "$killed" ]]; then
+        report OK "voce 22" "nessuna uccisione per mancanza di memoria nel journal del kernel"
+    fi
+fi
+
+# Voce 23: conta l'età dell'ultimo backup, non la sua esistenza; e se sta sullo stesso
 # disco del sistema, un guasto del disco porta via dati e backup insieme
 root_dev=$(df --output=source / | tail -1)
 check_backups() {   # check_backups ETICHETTA CARTELLA SCHEMA GIORNI_MASSIMI

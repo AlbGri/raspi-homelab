@@ -587,10 +587,10 @@ Nessuna risposta va bene. `No memory limit support` o `No swap limit support` vo
 Infine se il kernel ha già dovuto uccidere qualcosa per mancanza di memoria:
 
 ```bash
-sudo journalctl -k --no-pager | grep 'oom-kill:constraint='
+sudo journalctl _TRANSPORT=kernel --no-pager | grep 'oom-kill:constraint='
 ```
 
-`CONSTRAINT_MEMCG` è un container ucciso perché ha superato il suo tetto. `CONSTRAINT_NONE` vuol dire che è finita la RAM del Pi, un passo prima del blocco. Il comando vede solo il periodo che il journal conserva, da me circa un mese, quindi nessuna riga non esclude uccisioni più vecchie.
+`CONSTRAINT_MEMCG` è un container ucciso perché ha superato il suo tetto. `CONSTRAINT_NONE` vuol dire che è finita la RAM del Pi, un passo prima del blocco. Con `journalctl -k` le uccisioni che precedono un blocco non si vedrebbero, perché mostra solo l'avvio in corso e quelle stanno nell'avvio prima. Anche così il comando vede solo il periodo che il journal conserva, da me circa un mese, quindi nessuna riga non esclude uccisioni più vecchie.
 
 **Perché.** A dicembre 2026 ho caricato su Immich le foto di una fotocamera, 324 file fra JPEG e RAW, 7 GB. Sei minuti dopo il Pi si è bloccato, e con lui il DNS di casa, finché il watchdog non l'ha fatto ripartire ([voce 21](controlla.md)). Il journal non aveva niente. Home Assistant però registra la RAM usata: 2 GB, 3,2 GB cinque minuti dopo, poi più niente, perché si era fermato anche lui due minuti prima del blocco.
 
