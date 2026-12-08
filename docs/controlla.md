@@ -614,7 +614,7 @@ services:
 
 Un container ucciso più volte va capito prima di alzargli il tetto. Da me era lo sviluppo dei RAW per le anteprime. Con "Prefer embedded preview" Immich usa l'anteprima già contenuta nel file, e l'import successivo è finito in sei minuti e mezzo senza uccisioni.
 
-Il machine learning invece è stato ucciso una volta sola, quando è arrivata una foto nuova mentre era a riposo: per quella foto ha caricato insieme i modelli della ricerca, dei volti e del testo, ed è ripartito da solo in 12 secondi. Per una volta non alzo il tetto. Se si ripete, prima riduco quanti lavori del machine learning Immich fa girare insieme.
+Il machine learning invece è stato ucciso una volta sola, probabilmente quando è arrivata una foto nuova mentre era a riposo. Nel log ci sono i modelli della ricerca, dei volti e del testo caricati insieme. È ripartito da solo in 12 secondi. Per una volta non alzo il tetto. Se si ripete, prima riduco quanti lavori del machine learning Immich fa girare insieme.
 
 Sommati, i miei tetti fanno circa 4,2 GB, più dei 3,7 di RAM del Pi, e alcuni container non ne hanno. Ogni tetto protegge dal proprio container, ma se più container crescono insieme la RAM può finire lo stesso. Per questo un tetto non si alza senza rifare il conto.
 

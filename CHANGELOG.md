@@ -2,7 +2,7 @@
 
 ## Dicembre 2026
 
-Controlla il tuo homelab passa a ventiquattro voci. Quelle nuove riguardano Diun che tace quando la versione fissata di un'immagine è stata abbandonata, i container dimenticati o malati, i container senza un tetto di memoria, i sensori che ripetono l'ultimo valore quando la fonte si ferma, e la chiave pre-condivisa della VPN. Le due voci sulle notifiche perse sono diventate una. La voce sul firewall copre anche il DNS delle build, e quella sul Pi bloccato spiega come riconoscere un blocco nel journal e per quanto tempo il journal lo ricorda. Dalla 14 in poi i numeri delle voci sono cambiati.
+Controlla il tuo homelab passa a ventiquattro voci. Quelle nuove riguardano Diun che tace quando la versione fissata di un'immagine è stata abbandonata, i container dimenticati o malati, i container senza un tetto di memoria, i sensori che ripetono l'ultimo valore quando la fonte si ferma, e la chiave pre-condivisa della VPN. Le due voci sulle notifiche perse sono diventate una. La voce sul firewall copre anche il DNS delle build, e quella sul Pi bloccato spiega come riconoscere un blocco nel journal e per quanto tempo il journal lo ricorda. Dalla 14 in poi i numeri delle voci sono cambiati. Le voci sul disco USB e sui tetti di memoria leggono il journal di tutti gli avvii: con `journalctl -k`, che vede solo l'avvio in corso, un reset o un'uccisione prima di un blocco non comparivano.
 
 Lo script di controllo conta in modo corretto le immagini senza nome anche con Docker 29, dove prima l'avviso scattava a vuoto. Controlla anche i container fuori da ogni compose, malati o in riavvio continuo, i riavvii non ordinati, i tetti di memoria dei container di Immich e i container uccisi per memoria esaurita.
 
