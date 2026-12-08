@@ -481,10 +481,10 @@ template:
 
 ```bash
 lsusb -t | grep -i 'Driver=uas'
-sudo journalctl -k | grep -i 'uas_eh'
+sudo journalctl _TRANSPORT=kernel --no-pager | grep -i 'uas_eh'
 ```
 
-Senza `sudo`, `journalctl` risponde `-- No entries --` anche quando le voci ci sono, perché l'utente normale vede solo il proprio journal.
+Senza `sudo`, `journalctl` risponde `-- No entries --` anche quando le voci ci sono, perché l'utente normale vede solo il proprio journal. Non usare `journalctl -k`: vede solo l'avvio in corso, e un reset che ha preceduto un blocco sta nell'avvio prima.
 
 **Perché.** Molti adattatori USB per SSD usano il protocollo UAS. Quando un comando al disco va in timeout, il kernel annulla tutto e resetta il dispositivo, e per circa 30 secondi l'intero Pi resta fermo ad aspettare il disco. I servizi non cadono, ma quelli con un timeout interno possono uscirne in uno stato incoerente. Il blocco del Bluetooth della voce 18 è cominciato proprio con uno di questi reset. Il mio adattatore ha un chip ASMedia (`174c:55aa` in `lsusb`), molto diffuso.
 
@@ -590,7 +590,7 @@ Infine se il kernel ha già dovuto uccidere qualcosa per mancanza di memoria:
 sudo journalctl _TRANSPORT=kernel --no-pager | grep 'oom-kill:constraint='
 ```
 
-`CONSTRAINT_MEMCG` è un container ucciso perché ha superato il suo tetto. `CONSTRAINT_NONE` vuol dire che è finita la RAM del Pi, un passo prima del blocco. Con `journalctl -k` le uccisioni che precedono un blocco non si vedrebbero, perché mostra solo l'avvio in corso e quelle stanno nell'avvio prima. Anche così il comando vede solo il periodo che il journal conserva, da me circa un mese, quindi nessuna riga non esclude uccisioni più vecchie.
+`CONSTRAINT_MEMCG` è un container ucciso perché ha superato il suo tetto. `CONSTRAINT_NONE` vuol dire che è finita la RAM del Pi, un passo prima del blocco. Anche qui `_TRANSPORT=kernel` e non `-k` ([voce 20](controlla.md)). Il comando vede comunque solo il periodo che il journal conserva, da me circa un mese, quindi nessuna riga non esclude uccisioni più vecchie.
 
 **Perché.** A dicembre 2026 ho caricato su Immich le foto di una fotocamera, 324 file fra JPEG e RAW, 7 GB. Sei minuti dopo il Pi si è bloccato, e con lui il DNS di casa, finché il watchdog non l'ha fatto ripartire ([voce 21](controlla.md)). Il journal non aveva niente. Home Assistant però registra la RAM usata: 2 GB, 3,2 GB cinque minuti dopo, poi più niente, perché si era fermato anche lui due minuti prima del blocco.
 
@@ -613,6 +613,10 @@ services:
 `memswap_limit` uguale a `mem_limit` toglie lo swap al container. È lo swap a trasformare la memoria finita in un blocco lento invece che in un errore rapido. Il tetto vale solo per un container creato dopo la modifica. Un `docker start` del container vecchio non lo applica, serve `docker compose up -d`, oppure `up --no-start` per uno che deve restare spento.
 
 Un container ucciso più volte va capito prima di alzargli il tetto. Da me era lo sviluppo dei RAW per le anteprime. Con "Prefer embedded preview" Immich usa l'anteprima già contenuta nel file, e l'import successivo è finito in sei minuti e mezzo senza uccisioni.
+
+Il machine learning invece è stato ucciso una volta sola, quando è arrivata una foto nuova mentre era a riposo: per quella foto ha caricato insieme i modelli della ricerca, dei volti e del testo, ed è ripartito da solo in 12 secondi. Per una volta non alzo il tetto. Se si ripete, prima riduco quanti lavori del machine learning Immich fa girare insieme.
+
+Sommati, i miei tetti fanno circa 4,2 GB, più dei 3,7 di RAM del Pi, e alcuni container non ne hanno. Ogni tetto protegge dal proprio container, ma se più container crescono insieme la RAM può finire lo stesso. Per questo un tetto non si alza senza rifare il conto.
 
 ### 23. I backup esistono, sono recenti, stanno su un altro disco, e ne hai ripristinato uno
 

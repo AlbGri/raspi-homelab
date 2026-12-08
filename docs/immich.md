@@ -35,6 +35,8 @@ depends_on:
 
 Per il DNS la [voce 3](controlla.md) sconsiglia proprio questa attesa, perché un controllo di salute sbagliato lascerebbe senza internet tutta la casa. Qui va bene, perché senza database Immich è inutile comunque.
 
+**Un tetto di memoria per il server e il machine learning**, 1,5 GB e 1,25 GB, senza swap. Senza tetti, un caricamento grosso ha esaurito la RAM e bloccato il Pi: la storia, i valori e i limiti sono nella [voce 22](controlla.md). Insieme ai tetti ho attivato "Prefer embedded preview" nelle impostazioni, perché era lo sviluppo dei RAW a farli superare.
+
 ## Aggiornare
 
 Immich resta fuori dalla sessione mensile. Con la versione fissata Diun non vede le uscite nuove, che si controllano a mano sulla pagina delle release. Si leggono le note di tutte le versioni saltate, si cambia `IMMICH_VERSION`, e si aggiornano i quattro container insieme:
