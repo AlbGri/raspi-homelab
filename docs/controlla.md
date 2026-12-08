@@ -1,6 +1,6 @@
 # Controlla il tuo homelab
 
-Ventiquattro controlli da fare su un Raspberry Pi con Docker e Home Assistant. Quasi tutti nascono da un problema che ho avuto io, e nessuno richiede di comprare qualcosa.
+Venticinque controlli da fare su un Raspberry Pi con Docker e Home Assistant. Quasi tutti nascono da un problema che ho avuto io, e nessuno richiede di comprare qualcosa.
 
 I guasti che mi sono costati di più non hanno dato nessun errore: notifiche mute per due giorni, il Bluetooth fermo per tre, un blocco del Pi che nessuno ha notato. Per questo ogni voce dice anche come accorgersene. Per me un guasto è risolto solo quando c'è un controllo automatico che lo noterebbe la volta successiva.
 
@@ -646,7 +646,7 @@ sudo find / -xdev -iname '*backup*' -mtime -3 2>/dev/null
 - **Copia su un disco esterno**: in `/etc/fstab` montato per UUID e con l'opzione `nofail`, così un disco scollegato non blocca l'avvio del Pi. Lo script di copia deve controllare che il disco sia montato davvero (`mountpoint -q <cartella>`) e fermarsi con un errore se non lo è. Altrimenti scrive nella cartella vuota sul disco di sistema e lo riempie senza dire niente
 - **Controllo automatico dell'età**: lo fa lo [script diagnostico](diagnostica.md), che avvisa se l'ultimo backup è troppo vecchio
 
-## VPN
+## VPN e SSH
 
 ### 24. Ogni client della VPN ha la chiave pre-condivisa, e sai come revocarlo
 
@@ -660,11 +660,40 @@ Con WireGuard installato direttamente sul Pi, senza container, è `sudo wg show 
 
 Poi, per ogni client, come è arrivata la configurazione sul dispositivo? E se perdi il telefono fuori casa, da dove disabiliti i suoi client?
 
-**Perché.** WireGuard si basa sulla curva Curve25519. A dicembre 2026 la NSA l'ha messa fra le curve da segnalare nel passaggio alla crittografia post-quantistica, e l'autore di WireGuard, in attesa di una versione 2, consiglia la PSK. Con la PSK, anche se la curva cadesse, nessuno potrebbe decifrare il traffico registrato oggi né fingersi il Pi. Vale solo se la PSK non è mai passata in rete. Un QR inquadrato dallo schermo, in casa, va bene. Un file mandato in chat, per email o attraverso un cloud ha lasciato la chiave sui server di altri. Da me la PSK c'era già su tutti i client, arrivati tutti con il QR.
+**Perché.** WireGuard si basa sulla curva Curve25519. A dicembre 2026 la NSA l'ha messa fra le curve da segnalare nel passaggio alla crittografia post-quantistica, e l'autore di WireGuard, in attesa di una versione 2, consiglia la PSK. Con la PSK, anche se la curva cadesse, nessuno potrebbe decifrare il traffico registrato oggi né fingersi il Pi. Vale solo se la PSK non è mai passata in rete. Un QR inquadrato dallo schermo, in casa, va bene. Un file mandato in chat, per email o attraverso un cloud ha lasciato la chiave sui server di altri. Da me la PSK c'era già sui due client del telefono, arrivati con il QR. Quello del portatile l'ho scaricato come file dall'interfaccia di wg-easy, in casa, e importato subito senza lasciarne copie.
 
-Un telefono perso apre la VPN a chi riesce a sbloccarlo, e con un tunnel completo apre tutta la rete di casa. L'interfaccia di wg-easy si raggiunge solo da casa o dalla VPN, quindi se il telefono si perde fuori casa, l'unico accesso per revocarlo è il telefono stesso.
+Un telefono perso apre la VPN a chi riesce a sbloccarlo, e con un tunnel completo apre tutta la rete di casa. L'interfaccia di wg-easy si raggiunge solo da casa o dalla VPN, quindi se il telefono è l'unico dispositivo con la VPN e lo perdi fuori casa, l'unico accesso per revocarlo è il telefono stesso.
 
-**Correggi.** Un client senza PSK, o arrivato per una strada che non controlli, si rifà: un client nuovo, importato con il QR e provato, e solo dopo si cancella il vecchio. Se perdi un dispositivo si disabilitano tutti i suoi client, non solo uno. Per farlo anche da fuori casa serve un secondo accesso alla VPN, su un altro dispositivo.
+**Correggi.** Un client senza PSK, o arrivato per una strada che non controlli, si rifà: un client nuovo, importato con il QR e provato, e solo dopo si cancella il vecchio. Se perdi un dispositivo si disabilitano tutti i suoi client, non solo uno. Per farlo anche da fuori casa serve un secondo accesso alla VPN, su un altro dispositivo. Io ho dato al portatile un client suo, con la sua chiave e non una copia di quelle del telefono. Dal portatile collegato a un hotspot, con il suo tunnel, l'interfaccia di wg-easy si apre e disattiva i client del telefono, e dal telefono si revoca quello del portatile. Resta scoperto solo il caso in cui li perdo tutti e due insieme.
+
+### 25. SSH accetta solo la chiave, e lo dice la configurazione effettiva
+
+**Controlla.** La configurazione che SSH usa davvero, letta da sshd e non dai file:
+
+```bash
+sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|authenticationmethods) '
+```
+
+Le risposte giuste sono `passwordauthentication no`, `kbdinteractiveauthentication no` e `authenticationmethods publickey`. Poi la prova contraria, da un altro computer, chiedendo di entrare senza chiave:
+
+```bash
+ssh -o PubkeyAuthentication=no <utente>@<IP del Pi>
+```
+
+Deve fermarsi subito con `Permission denied (publickey)`. Se chiede una password, la password è accesa. Al primo collegamento da quel computer ssh chiede prima di confermare l'impronta del server: quella domanda è normale. Dopo non deve chiedere nient'altro.
+
+**Perché.** Per ogni opzione sshd tiene il primo valore che legge. La riga `Include /etc/ssh/sshd_config.d/*.conf` sta in cima a `sshd_config`, quindi un file in quella cartella vince su qualunque riga del file principale. Alla prima accensione del mio Pi, a novembre 2025, cloud-init (il programma che configura il sistema al primo avvio) ha creato `50-cloud-init.conf` con `PasswordAuthentication yes`. Ad aprile 2026 ho messo `PasswordAuthentication no` in `sshd_config` e per otto mesi ho creduto la password spenta. Lo confermava il mio script diagnostico, che leggeva quel file. Lo confermava anche la prova "entro con la chiave", che riesce anche con la password accesa. Me ne sono accorto a dicembre 2026.
+
+**Correggi.** La chiave di ogni dispositivo da cui entri deve già stare in `authorized_keys`, ed essere provata. Poi si crea un file in `sshd_config.d` con un nome che venga prima degli altri in ordine alfabetico:
+
+```
+# /etc/ssh/sshd_config.d/00-solo-chiave.conf
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+```
+
+Con `AuthenticationMethods publickey`, SSH accetta solo la chiave anche se un aggiornamento aggiungesse un file che riaccende la password. Si applica con `sudo sshd -t`, che controlla la sintassi, e poi `sudo systemctl reload ssh`. Si tiene aperta una seconda sessione SSH finché le due prove di sopra non passano. Io ho tolto anche il file di cloud-init. Ora il controllo lo fa lo [script](diagnostica.md), che avvisa se SSH accetta qualcosa oltre alla chiave.
 
 ## Se ne fai solo tre
 

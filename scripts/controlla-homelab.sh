@@ -348,5 +348,26 @@ else
     else check_backups "Database di Immich" "$upload/backups" 'immich-db-backup-*.sql.gz' 3; fi
 fi
 
+# --- VPN e SSH --------------------------------------------------------------------------
+
+# Voce 25: conta la configurazione effettiva, non sshd_config: sshd tiene il primo valore
+# letto, e un file in sshd_config.d vince sul file principale
+if ! is_root; then report SALTATO "voce 25" "serve sudo per leggere la configurazione effettiva di SSH"
+elif ! has sshd; then report SALTATO "voce 25" "server SSH non installato"
+else
+    effective=$(sshd -T 2>/dev/null)
+    if [[ -z "$effective" ]]; then
+        report SALTATO "voce 25" "sshd -T non risponde: controlla la sintassi con sudo sshd -t"
+    else
+        weak=""
+        grep -qx 'passwordauthentication no' <<< "$effective" || weak+=" password"
+        grep -qx 'kbdinteractiveauthentication no' <<< "$effective" || weak+=" keyboard-interactive"
+        grep -qx 'authenticationmethods publickey' <<< "$effective" \
+            || weak+=" AuthenticationMethods diverso da publickey"
+        if [[ -z "$weak" ]]; then report OK "voce 25" "SSH accetta solo la chiave"
+        else report ATTENZIONE "voce 25" "SSH accetta altro oltre alla chiave:$weak"; fi
+    fi
+fi
+
 echo
 echo "Risultato: $ok OK, $warn da guardare, $skip saltati."

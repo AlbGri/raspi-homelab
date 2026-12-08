@@ -6,7 +6,7 @@ Il sito: https://raspi-homelab.albgri.com
 
 ## Cosa c'è
 
-- `docs/`: le pagine, in Markdown. Si leggono anche qui su GitHub. Da cui partire: [Controlla il tuo homelab](docs/controlla.md), ventiquattro controlli, quasi tutti nati da un guasto vero
+- `docs/`: le pagine, in Markdown. Si leggono anche qui su GitHub. Da cui partire: [Controlla il tuo homelab](docs/controlla.md), venticinque controlli, quasi tutti nati da un guasto vero
 - `scripts/controlla-homelab.sh`: verifica in un colpo molte di quelle voci. Non modifica niente; si lancia sul Pi con `sudo bash controlla-homelab.sh`
 - `compose/unbound/unbound.conf`: la configurazione di Unbound descritta in [docs/dns.md](docs/dns.md)
 - `index.html`, `pagina.html`, `assets/`, `vendor/`: il sito, senza passaggi di compilazione e senza risorse da altri siti
